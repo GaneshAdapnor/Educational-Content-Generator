@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MindBloom – Educational Content Generator</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: #f0f4f8; color: #1a202c; min-height: 100vh; }
+
+    header { background: #4f46e5; color: white; padding: 1.25rem 2rem; display: flex; align-items: center; justify-content: space-between; }
+    header h1 { font-size: 1.4rem; font-weight: 700; }
+    header span { font-weight: 300; opacity: .8; font-size: 1rem; margin-left: .5rem; }
+    #serverStatus { display: flex; align-items: center; gap: .5rem; font-size: .82rem; opacity: .9; }
+    #healthDot { width: 10px; height: 10px; border-radius: 50%; background: #d1d5db; }
+
+    .container { max-width: 860px; margin: 2rem auto; padding: 0 1rem; }
+
+    .card { background: white; border-radius: 12px; padding: 1.75rem; box-shadow: 0 1px 3px rgba(0,0,0,.08), 0 4px 12px rgba(0,0,0,.05); margin-bottom: 1.5rem; }
+
+    .form-row { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+    .form-group { display: flex; flex-direction: column; flex: 1; min-width: 160px; }
+    .form-group label { font-size: .78rem; font-weight: 600; color: #6b7280; margin-bottom: .35rem; text-transform: uppercase; letter-spacing: .4px; }
+    .form-group input, .form-group select {
+      border: 1.5px solid #e5e7eb; border-radius: 8px; padding: .6rem .85rem;
+      font-size: .95rem; outline: none; transition: border-color .2s;
+    }
+    .form-group input:focus, .form-group select:focus { border-color: #4f46e5; }
+
+    .btn-run { width: 100%; padding: .75rem; background: #4f46e5; color: white; border: none; border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer; transition: background .2s; }
+    .btn-run:hover { background: #4338ca; }
+    .btn-run:disabled { background: #a5b4fc; cursor: not-allowed; }
+
+    /* ── status bar ── */
+    #statusBar { display: none; align-items: center; gap: .6rem; padding: .75rem 1rem; background: #eff6ff; border: 1.5px solid #bfdbfe; border-radius: 8px; font-size: .9rem; color: #1d4ed8; margin-bottom: 1.5rem; }
+    #statusBar.visible { display: flex; }
+    .spinner { width: 18px; height: 18px; border: 2.5px solid #bfdbfe; border-top-color: #4f46e5; border-radius: 50%; animation: spin .7s linear infinite; flex-shrink: 0; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── pipeline flow ── */
+    .pipeline { display: none; }
+    .pipeline.visible { display: block; }
+
+    /* step connector */
+    .step-wrap { position: relative; margin-bottom: .5rem; }
+    .step-wrap + .step-wrap::before {
+      content: '';
+      display: block;
+      width: 2px;
+      height: 28px;
+      background: #c7d2fe;
+      margin: 0 auto 0 28px;
+    }
+
+    .step { border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.08), 0 4px 12px rgba(0,0,0,.05); }
+
+    .step-header {
+      display: flex; align-items: center; gap: .75rem;
+      padding: 1rem 1.5rem; cursor: pointer; user-select: none;
+      background: white;
+    }
+    .step-header:hover { background: #fafafa; }
+
+    .step-icon { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1rem; flex-shrink: 0; }
+    .icon-gen  { background: #ede9fe; }
+    .icon-rev  { background: #fef3c7; }
+    .icon-ref  { background: #dcfce7; }
+
+    .step-title { font-weight: 700; font-size: .95rem; flex: 1; }
+    .step-sub   { font-size: .8rem; color: #6b7280; margin-top: .1rem; }
+
+    .badge { display: inline-block; padding: .2rem .65rem; border-radius: 20px; font-size: .75rem; font-weight: 700; margin-left: auto; }
+    .badge.pass { background: #d1fae5; color: #065f46; }
+    .badge.fail { background: #fee2e2; color: #991b1b; }
+    .badge.done { background: #ede9fe; color: #4f46e5; }
+
+    .chevron { font-size: .7rem; color: #9ca3af; transition: transform .2s; }
+    .chevron.open { transform: rotate(180deg); }
+
+    .step-body { display: none; background: #fafafa; border-top: 1px solid #f3f4f6; padding: 1.25rem 1.5rem; }
+    .step-body.open { display: block; }
+
+    /* content inside steps */
+    .explanation { line-height: 1.75; font-size: .95rem; color: #374151; margin-bottom: 1rem; }
+
+    .mcq-list { display: flex; flex-direction: column; gap: .65rem; }
+    .mcq-item { background: white; border: 1.5px solid #e5e7eb; border-radius: 8px; padding: .9rem 1.1rem; }
+    .mcq-q { font-weight: 600; font-size: .92rem; margin-bottom: .5rem; }
+    .mcq-opts { list-style: none; display: flex; flex-direction: column; gap: .2rem; }
+    .mcq-opts li { font-size: .88rem; color: #4b5563; padding: .35rem .75rem; border-radius: 6px; border-left: 3px solid transparent; margin-bottom: 2px; }
+    .mcq-opts li.correct { color: #065f46; background: #d1fae5; font-weight: 700; border-left: 3px solid #10b981; }
+
+    .feedback-list { list-style: none; display: flex; flex-direction: column; gap: .5rem; }
+    .feedback-list li { font-size: .9rem; color: #92400e; background: #fef3c7; border-radius: 6px; padding: .5rem .75rem; }
+    .feedback-list li::before { content: '⚠ '; }
+
+    .pass-msg { font-size: .9rem; color: #065f46; background: #d1fae5; border-radius: 6px; padding: .6rem .9rem; }
+
+    .error-box { background: #fff1f2; border: 1.5px solid #fecaca; border-radius: 8px; padding: 1rem; color: #b91c1c; font-size: .9rem; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>MindBloom <span>Educational Content Generator</span></h1>
+  <div id="serverStatus">
+    <div id="healthDot"></div>
+    <span id="healthText">checking…</span>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- Inputs -->
+  <div class="card">
+    <div class="form-row">
+      <div class="form-group">
+        <label>Grade</label>
+        <select id="grade">
+          <option value="K">Kindergarten</option>
+          <option value="1">Grade 1</option>
+          <option value="2">Grade 2</option>
+          <option value="3">Grade 3</option>
+          <option value="4" selected>Grade 4</option>
+          <option value="5">Grade 5</option>
+          <option value="6">Grade 6</option>
+          <option value="7">Grade 7</option>
+          <option value="8">Grade 8</option>
+        </select>
+      </div>
+      <div class="form-group" style="flex:3">
+        <label>Topic</label>
+        <input id="topic" type="text" value="Types of angles" placeholder="e.g. Types of angles, Water Cycle" />
+      </div>
+    </div>
+    <button class="btn-run" id="runBtn" onclick="runPipeline()">▶ Run Agent Pipeline</button>
+  </div>
+
+  <!-- Loading -->
+  <div id="statusBar">
+    <div class="spinner"></div>
+    <span id="statusText">Running agents…</span>
+  </div>
+
+  <!-- Pipeline flow output -->
+  <div class="pipeline" id="pipeline">
+
+    <!-- Step 1: Generator -->
+    <div class="step-wrap">
+      <div class="step" id="step-gen">
+        <div class="step-header" onclick="toggle('gen')">
+          <div class="step-icon icon-gen">🤖</div>
+          <div>
+            <div class="step-title">Step 1 — Generator Agent</div>
+            <div class="step-sub">Produces explanation + MCQs</div>
+          </div>
+          <span class="badge done" id="badge-gen">DONE</span>
+          <span class="chevron" id="chev-gen">▼</span>
+        </div>
+        <div class="step-body" id="body-gen"></div>
+      </div>
+    </div>
+
+    <!-- Step 2: Reviewer -->
+    <div class="step-wrap">
+      <div class="step" id="step-rev">
+        <div class="step-header" onclick="toggle('rev')">
+          <div class="step-icon icon-rev">🔍</div>
+          <div>
+            <div class="step-title">Step 2 — Reviewer Agent</div>
+            <div class="step-sub">Evaluates age-appropriateness, correctness, clarity</div>
+          </div>
+          <span class="badge" id="badge-rev">—</span>
+          <span class="chevron" id="chev-rev">▼</span>
+        </div>
+        <div class="step-body" id="body-rev"></div>
+      </div>
+    </div>
+
+    <!-- Step 3: Refined (conditional) -->
+    <div class="step-wrap" id="wrap-ref" style="display:none">
+      <div class="step" id="step-ref">
+        <div class="step-header" onclick="toggle('ref')">
+          <div class="step-icon icon-ref">✏️</div>
+          <div>
+            <div class="step-title">Step 3 — Refined Output</div>
+            <div class="step-sub">Generator re-run with reviewer feedback</div>
+          </div>
+          <span class="badge done" id="badge-ref">REFINED</span>
+          <span class="chevron" id="chev-ref">▼</span>
+        </div>
+        <div class="step-body" id="body-ref"></div>
+      </div>
+    </div>
+
+  </div><!-- /pipeline -->
+
+</div>
+
+<script>
+  const SERVER = 'http://localhost:8000';
+
+  // ── Health check ──────────────────────────────────────────────────────────
+  async function checkHealth() {
+    try {
+      const r = await fetch(`${SERVER}/api/health`);
+      const d = await r.json();
+      document.getElementById('healthDot').style.background = r.ok ? '#4ade80' : '#f87171';
+      document.getElementById('healthText').textContent = r.ok ? `online · ${d.model}` : 'server error';
+    } catch {
+      document.getElementById('healthDot').style.background = '#f87171';
+      document.getElementById('healthText').textContent = 'offline — start Ollama + server';
+    }
+  }
+  checkHealth();
+
+  // ── Helpers ───────────────────────────────────────────────────────────────
+  function esc(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  function toggle(id) {
+    const body = document.getElementById('body-' + id);
+    const chev = document.getElementById('chev-' + id);
+    body.classList.toggle('open');
+    chev.classList.toggle('open');
+  }
+
+  function openStep(id) {
+    document.getElementById('body-' + id).classList.add('open');
+    document.getElementById('chev-' + id).classList.add('open');
+  }
+
+  function renderMCQs(mcqs, showAnswer = false) {
+    if (!mcqs?.length) return '';
+    let html = '<div class="mcq-list">';
+    mcqs.forEach((q, i) => {
+      const opts = q.options || [];
+      let correctIdx = -1;
+      if (showAnswer) {
+        const ansRaw = (q.answer || '');
+        const ansLetter = (ansRaw.match(/\b([A-Da-d])\b/) || ansRaw.match(/[A-Da-d]/) || [''])[0].toUpperCase();
+        correctIdx = opts.findIndex(opt => {
+          const letter = opt.trim().charAt(0).toUpperCase();
+          return letter === ansLetter ||
+                 opt.toLowerCase().includes(ansRaw.toLowerCase().replace(/^[a-d]\.\s*/i,'').trim());
+        });
+      }
+      html += `<div class="mcq-item"><div class="mcq-q">Q${i+1}. ${esc(q.question)}</div><ul class="mcq-opts">`;
+      opts.forEach((opt, idx) => {
+        const correct = showAnswer && idx === correctIdx;
+        const style = correct
+          ? 'background:#d1fae5;color:#065f46;font-weight:700;border-left:3px solid #10b981;padding:.35rem .75rem;border-radius:6px;margin-bottom:2px;list-style:none'
+          : 'padding:.35rem .75rem;border-radius:6px;margin-bottom:2px;list-style:none;border-left:3px solid transparent';
+        html += `<li style="${style}">${esc(opt)}${correct ? ' &nbsp;<strong>✓</strong>' : ''}</li>`;
+      });
+      html += `</ul></div>`;
+    });
+    html += '</div>';
+    return html;
+  }
+
+  function renderContent(content, hideExplanation = false, showAnswer = false) {
+    if (!content) return '<p style="color:#9ca3af;font-size:.85rem">No content.</p>';
+    if (content.error) return `<div class="error-box">Refiner error: ${esc(content.error)}</div>`;
+    let html = hideExplanation ? '' : `<p class="explanation">${esc(content.explanation || '')}</p>`;
+    if (content.mcqs?.length) {
+      html += renderMCQs(content.mcqs, showAnswer);
+    }
+    return html;
+  }
+
+  // ── Main pipeline call ────────────────────────────────────────────────────
+  async function runPipeline() {
+    const grade = document.getElementById('grade').value;
+    const topic = document.getElementById('topic').value.trim();
+    if (!topic) { alert('Enter a topic.'); return; }
+
+    // Reset UI
+    document.getElementById('pipeline').classList.remove('visible');
+    document.getElementById('wrap-ref').style.display = 'none';
+    ['gen','rev','ref'].forEach(id => {
+      document.getElementById('body-' + id).classList.remove('open');
+      document.getElementById('chev-' + id).classList.remove('open');
+      document.getElementById('body-' + id).innerHTML = '';
+    });
+
+    document.getElementById('runBtn').disabled = true;
+    document.getElementById('statusText').textContent = 'Running Generator Agent…';
+    document.getElementById('statusBar').classList.add('visible');
+
+    try {
+      const res = await fetch(`${SERVER}/api/pipeline`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ grade, topic }),
+      });
+      const data = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
+      if (!res.ok) throw new Error(data.error || `Server error ${res.status}`);
+
+      document.getElementById('statusBar').classList.remove('visible');
+      renderPipeline(data);
+
+    } catch (err) {
+      document.getElementById('statusBar').classList.remove('visible');
+      document.getElementById('pipeline').classList.add('visible');
+      document.getElementById('body-gen').innerHTML =
+        `<div class="error-box">❌ ${esc(err.message)}</div>`;
+      document.getElementById('body-gen').classList.add('open');
+    } finally {
+      document.getElementById('runBtn').disabled = false;
+    }
+  }
+
+  function renderPipeline(data) {
+    console.log('Pipeline data:', JSON.stringify(data, null, 2));
+
+    // Step 1: Generator output
+    document.getElementById('body-gen').innerHTML = renderContent(data.generator_output);
+    openStep('gen');
+
+    // Step 2: Reviewer feedback
+    const review = data.review || {};
+    const status = (review.status || 'fail').toLowerCase();
+    const badge  = document.getElementById('badge-rev');
+    badge.textContent = status.toUpperCase();
+    badge.className   = `badge ${status}`;
+
+    const feedback = review.feedback || [];
+    let revHtml = '';
+    if (status === 'pass') {
+      revHtml = '<p class="pass-msg">✅ Content passed all quality checks.</p>';
+    } else {
+      revHtml = '<ul class="feedback-list">' +
+        feedback.map(f => `<li>${esc(typeof f === 'string' ? f : (f.reason || f.issue || f.message || JSON.stringify(f)))}</li>`).join('') +
+        '</ul>';
+    }
+    document.getElementById('body-rev').innerHTML = revHtml;
+    openStep('rev');
+
+    // Step 3: Always show refined output (MCQs only, no paragraph)
+    const refinedContent = data.refined_output || data.final_output;
+    document.getElementById('wrap-ref').style.display = 'block';
+    document.getElementById('body-ref').innerHTML = renderContent(refinedContent, true, true);
+    openStep('ref');
+
+    document.getElementById('pipeline').classList.add('visible');
+  }
+</script>
+
+</body>
+</html>
